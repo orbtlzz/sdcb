@@ -1,0 +1,427 @@
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THESE INSIDE App() BELOW YOUR useState DECLARATIONS
+// ───────────────────────────────────────────────────────────────────────────
+
+// Remove item from cart
+const removeFromCart = useCallback((id) => {
+  setCart((prev) => prev.filter((item) => item.id !== id));
+}, []);
+
+// Update quantity
+const updateQty = useCallback((id, qty) => {
+  if (qty <= 0) {
+    removeFromCart(id);
+    return;
+  }
+
+  setCart((prev) =>
+    prev.map((item) =>
+      item.id === id
+        ? { ...item, qty }
+        : item
+    )
+  );
+}, [removeFromCart]);
+
+// Load saved cart/settings
+useEffect(() => {
+  const savedCart = localStorage.getItem("sdcb-cart");
+  const savedContrast = localStorage.getItem("sdcb-contrast");
+
+  if (savedCart) {
+    setCart(JSON.parse(savedCart));
+  }
+
+  if (savedContrast === "true") {
+    setHighContrast(true);
+  }
+}, []);
+
+// Save cart
+useEffect(() => {
+  localStorage.setItem("sdcb-cart", JSON.stringify(cart));
+}, [cart]);
+
+// Save contrast mode
+useEffect(() => {
+  localStorage.setItem("sdcb-contrast", highContrast);
+}, [highContrast]);
+
+// Optional welcome announcement
+useEffect(() => {
+  const timer = setTimeout(() => {
+    speak(
+      "Welcome to the San Diego Center for the Blind Accessible Living Store."
+    );
+  }, 1200);
+
+  return () => clearTimeout(timer);
+}, []);
+// ───────────────────────────────────────────────────────────────────────────
+// REPLACE YOUR fetchAIDescription FUNCTION WITH THIS
+// ───────────────────────────────────────────────────────────────────────────
+
+async function fetchAIDescription(product) {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(
+        product.audioDescription ||
+        `${product.name} includes accessibility-focused tactile controls and audio feedback designed for blind and visually impaired users.`
+      );
+    }, 400);
+  });
+}
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THIS HELPER BELOW btnStyle()
+// ───────────────────────────────────────────────────────────────────────────
+
+function inputStyle(highContrast) {
+  return {
+    width: "100%",
+    marginTop: 4,
+    padding: "0.65rem",
+    borderRadius: 8,
+    border: highContrast
+      ? `2px solid ${SDCB.hcYellow}`
+      : `1.5px solid ${SDCB.lightGray}`,
+    background: highContrast ? "#111" : "#fff",
+    color: highContrast ? "#fff" : SDCB.navy,
+    fontFamily: "inherit",
+    fontSize: "0.95rem",
+  };
+}
+// ───────────────────────────────────────────────────────────────────────────
+// REPLACE YOUR CartDrawer FUNCTION SIGNATURE WITH THIS
+// ───────────────────────────────────────────────────────────────────────────
+
+function CartDrawer({
+  cart,
+  open,
+  onClose,
+  highContrast,
+  onRemove,
+  onUpdateQty,
+})
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THESE INSIDE CartDrawer()
+// PLACE BELOW const closeRef = useRef(null);
+// ───────────────────────────────────────────────────────────────────────────
+
+const drawerRef = useRef(null);
+
+useEffect(() => {
+  if (!open) return;
+
+  const focusable = drawerRef.current?.querySelectorAll(
+    'button, input, textarea, [href], [tabindex]:not([tabindex="-1"])'
+  );
+
+  if (!focusable?.length) return;
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  const trap = (e) => {
+    if (e.key !== "Tab") return;
+
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    }
+
+    if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  document.addEventListener("keydown", trap);
+
+  return () => {
+    document.removeEventListener("keydown", trap);
+  };
+}, [open]);
+// ───────────────────────────────────────────────────────────────────────────
+// UPDATE YOUR CartDrawer CONTAINER DIV
+// CHANGE:
+// <div
+//
+// TO:
+// ───────────────────────────────────────────────────────────────────────────
+
+<div
+  ref={drawerRef}
+  className="cart-drawer"
+// ───────────────────────────────────────────────────────────────────────────
+// REPLACE YOUR ENTIRE cart.map() SECTION INSIDE CartDrawer
+// ───────────────────────────────────────────────────────────────────────────
+
+{cart.map((item) => (
+  <div
+    key={item.id}
+    style={{
+      padding: "0.9rem 0",
+      borderBottom: highContrast
+        ? `1px solid ${SDCB.hcYellow}`
+        : `1px solid ${SDCB.lightGray}`,
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 12,
+      }}
+    >
+      <div style={{ flex: 1 }}>
+        <strong
+          style={{
+            color: highContrast
+              ? SDCB.hcText
+              : SDCB.navy,
+          }}
+        >
+          {item.emoji} {item.name}
+        </strong>
+
+        <div
+          style={{
+            marginTop: 8,
+            display: "flex",
+            gap: 8,
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          <button
+            onClick={() =>
+              onUpdateQty(item.id, item.qty - 1)
+            }
+            aria-label={`Decrease quantity of ${item.name}`}
+            style={btnStyle(highContrast, "secondary")}
+          >
+            −
+          </button>
+
+          <span
+            style={{
+              color: highContrast
+                ? SDCB.hcYellow
+                : SDCB.blue,
+              fontWeight: 700,
+            }}
+          >
+            Qty {item.qty}
+          </span>
+
+          <button
+            onClick={() =>
+              onUpdateQty(item.id, item.qty + 1)
+            }
+            aria-label={`Increase quantity of ${item.name}`}
+            style={btnStyle(highContrast, "secondary")}
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div style={{ textAlign: "right" }}>
+        <div
+          style={{
+            fontWeight: 700,
+            marginBottom: 10,
+            color: highContrast
+              ? SDCB.hcYellow
+              : SDCB.blue,
+          }}
+        >
+          ${(item.price * item.qty).toFixed(2)}
+        </div>
+
+        <button
+          onClick={() => onRemove(item.id)}
+          aria-label={`Remove ${item.name}`}
+          style={{
+            ...btnStyle(highContrast, "secondary"),
+            color: "#C53030",
+          }}
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  </div>
+))}
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THIS CHECKOUT FORM
+// PLACE IT ABOVE YOUR CHECKOUT BUTTON INSIDE CartDrawer
+// ───────────────────────────────────────────────────────────────────────────
+
+<form
+  style={{
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    marginTop: 10,
+  }}
+>
+  <label>
+    <span
+      style={{
+        display: "block",
+        marginBottom: 4,
+        color: highContrast
+          ? SDCB.hcText
+          : SDCB.navy,
+      }}
+    >
+      Full Name
+    </span>
+
+    <input
+      type="text"
+      placeholder="Enter your name"
+      style={inputStyle(highContrast)}
+    />
+  </label>
+
+  <label>
+    <span
+      style={{
+        display: "block",
+        marginBottom: 4,
+        color: highContrast
+          ? SDCB.hcText
+          : SDCB.navy,
+      }}
+    >
+      Email Address
+    </span>
+
+    <input
+      type="email"
+      placeholder="Enter your email"
+      style={inputStyle(highContrast)}
+    />
+  </label>
+
+  <label>
+    <span
+      style={{
+        display: "block",
+        marginBottom: 4,
+        color: highContrast
+          ? SDCB.hcText
+          : SDCB.navy,
+      }}
+    >
+      Shipping Address
+    </span>
+
+    <textarea
+      rows={3}
+      placeholder="Enter shipping address"
+      style={inputStyle(highContrast)}
+    />
+  </label>
+</form>
+// ───────────────────────────────────────────────────────────────────────────
+// UPDATE YOUR CartDrawer COMPONENT CALL AT BOTTOM OF App()
+// ───────────────────────────────────────────────────────────────────────────
+
+<CartDrawer
+  cart={cart}
+  open={cartOpen}
+  onClose={() => {
+    setCartOpen(false);
+    setAnnouncement("Cart closed");
+  }}
+  highContrast={highContrast}
+  onRemove={removeFromCart}
+  onUpdateQty={updateQty}
+/>
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THIS SAVE BUTTON INSIDE ProductCard()
+// PLACE INSIDE THE BUTTON GROUP
+// ───────────────────────────────────────────────────────────────────────────
+
+<button
+  aria-label={`Save ${product.name} for later`}
+  style={btnStyle(highContrast, "secondary")}
+  onClick={() => {
+    onAnnounce(`${product.name} saved for later`);
+    speak(`${product.name} saved for later`);
+  }}
+>
+  ♡ Save
+</button>
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THIS EMPTY STATE BELOW PRODUCT GRID
+// ───────────────────────────────────────────────────────────────────────────
+
+{filtered.length === 0 && (
+  <div
+    role="status"
+    aria-live="polite"
+    style={{
+      textAlign: "center",
+      padding: "3rem 1rem",
+      color: highContrast
+        ? SDCB.hcYellow
+        : SDCB.gray,
+    }}
+  >
+    <div
+      aria-hidden="true"
+      style={{
+        fontSize: 54,
+        marginBottom: 12,
+      }}
+    >
+      🔍
+    </div>
+
+    <h2>No products found</h2>
+
+    <p>
+      Try adjusting your search or choosing a different category.
+    </p>
+  </div>
+)}
+// ───────────────────────────────────────────────────────────────────────────
+// ADD THIS INSIDE YOUR <style> BLOCK
+// ───────────────────────────────────────────────────────────────────────────
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .cart-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+// ───────────────────────────────────────────────────────────────────────────
+// ADD audioDescription TO PRODUCTS
+// EXAMPLE
+// ───────────────────────────────────────────────────────────────────────────
+
+{
+  id: 1,
+  name: "Talking Atomic Clock",
+  category: "Time",
+  price: 34.99,
+  emoji: "🕐",
+
+  description:
+    "Announces the time and date aloud at the press of a button.",
+
+  audioDescription:
+    "This clock has large raised buttons with strong tactile feedback and a clear voice that announces the time loudly enough to hear across a room. The compact design makes it easy to place beside a bed, desk, or kitchen counter.",
+}    
